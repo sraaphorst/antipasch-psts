@@ -265,6 +265,137 @@ void cleanup_backtrack(void) {
     tpairs = NULL;
 }
 
+/* ---------------------------------------------------------------------------
+   Knuth's random-probe estimator (Math. Comp. 29 (1975) 121-136).
+
+   APPSTS_PROBE="seed,probes" replaces the exhaustive search by `probes` random
+   root-to-leaf walks through exactly the same search tree. At each node all
+   accepted children (lex order, completeness, canonicity) are enumerated, one
+   is chosen uniformly, and the branching factors are multiplied. The means of
+   the per-probe estimates are unbiased for the number of nodes per level, the
+   number of complete designs, and the CPU time of the full search.
+   --------------------------------------------------------------------------- */
+#include <math.h>
+#include <time.h>
+
+static unsigned long long probe_rng;
+
+static unsigned long long probe_next(void) {
+    /* xorshift64* */
+    probe_rng ^= probe_rng >> 12;
+    probe_rng ^= probe_rng << 25;
+    probe_rng ^= probe_rng >> 27;
+    return probe_rng * 2685821657736338717ULL;
+}
+
+/* Enumerate the accepted children of the current node at row `point`.
+   target < 0: count them all and leave the row empty; returns FALSE.
+   target >= 0: stop at the child with that index, leaving it added; returns TRUE. */
+static int probe_children(const int point, const int *cancheck, const long target, long *count) {
+    long automsize = 1;
+    calculate_cells(point);
+    memset(cell_contents[point], 0, sizeof(int) * max_blocks);
+    ones_per_row[point] = 0;
+    *count = 0;
+
+    while (1) {
+        remove_point(point);
+        int dir = row_backtrack(point);
+        if (ones_per_row[0] < 3 * bnds->lob / p)
+            dir = 0;
+        if (num_ones + ones_per_row[point] * (p - point) < 3 * bnds->lob)
+            dir = 0;
+        if (!dir)
+            return FALSE;
+
+        add_point(point);
+        int flg = !point || lex_compare(point, point - 1) <= 0;
+        if (flg && point == p - 1)
+            flg &= is_complete();
+        if (flg && cancheck[point])
+            flg &= is_canonical(point + 1, &imatrix, cells, ones_per_row, &automsize);
+        if (flg && point == p - 1 && imatrix.b < bnds->lob)
+            flg = 0;
+
+        if (flg) {
+            if (*count == target)
+                return TRUE;
+            ++*count;
+        }
+    }
+}
+
+static int knuth_probe(const int *cancheck, const char *spec) {
+    unsigned long long seed = 1;
+    long probes = 1000;
+    if (sscanf(spec, "%llu,%ld", &seed, &probes) < 1 || probes < 1) {
+        fprintf(stderr, "APPSTS_PROBE must be \"seed,probes\"\n");
+        return FALSE;
+    }
+    probe_rng = seed ? seed : 88172645463325252ULL;
+
+    const int points = p;
+    struct bounds *b = bnds;
+    double *level = calloc((size_t) points + 1, sizeof(double));
+    if (!level)
+        return FALSE;
+
+    double sum_nodes = 0, sq_nodes = 0, sum_designs = 0, sq_designs = 0, sum_cpu = 0, sq_cpu = 0;
+    long reached = 0;
+    const clock_t wall0 = clock();
+
+    for (long k = 1; k <= probes; ++k) {
+        cleanup_backtrack();
+        if (!init_backtrack(points, b)) {
+            free(level);
+            return FALSE;
+        }
+
+        double w = 1.0, nodes = 1.0, designs = 0.0, cpu = 0.0;
+        for (int point = 0; point < points; ++point) {
+            long c, dummy;
+            const clock_t t0 = clock();
+            probe_children(point, cancheck, -1, &c);
+            cpu += w * (double) (clock() - t0) / CLOCKS_PER_SEC;
+            if (getenv("APPSTS_PROBE_DEBUG") && k <= 5)
+                fprintf(stderr, "probe %ld row %d: %ld children\n", k, point, c);
+            if (c == 0)
+                break;
+            w *= (double) c;
+            nodes += w;
+            level[point + 1] += w;
+            const long r = (long) (probe_next() % (unsigned long long) c);
+            probe_children(point, cancheck, r, &dummy);
+            if (point == points - 1) {
+                designs = w;
+                ++reached;
+            }
+        }
+
+        sum_nodes += nodes;     sq_nodes += nodes * nodes;
+        sum_designs += designs; sq_designs += designs * designs;
+        sum_cpu += cpu;         sq_cpu += cpu * cpu;
+
+        if (k % 100 == 0 || k == probes) {
+            const double n = (double) k;
+#define SE(s, q) sqrt(fmax(0.0, (q) / n - ((s) / n) * ((s) / n)) / n)
+            printf("probes %ld (%.0f s): nodes %.4g +- %.2g, designs %.4g +- %.2g, "
+                   "CPU %.4g h +- %.2g, leaves reached %ld\n",
+                   k, (double) (clock() - wall0) / CLOCKS_PER_SEC,
+                   sum_nodes / n, SE(sum_nodes, sq_nodes),
+                   sum_designs / n, SE(sum_designs, sq_designs),
+                   sum_cpu / n / 3600, SE(sum_cpu, sq_cpu) / 3600, reached);
+#undef SE
+        }
+    }
+
+    printf("\nEstimated nodes per row:\n");
+    for (int i = 1; i <= points; ++i)
+        printf("  row %2d: %.4g\n", i - 1, level[i] / (double) probes);
+    free(level);
+    return TRUE;
+}
+
 /* the main backtracking function - begins backtracking by adding point 0
    and then subsequently adding and removing points */
 int backtrack(bool (*complete)(struct incidence_matrix *, long, void *),
@@ -276,9 +407,24 @@ int backtrack(bool (*complete)(struct incidence_matrix *, long, void *),
     int point = 0, old_point = -1;
     int split_row = 0, job = 0, jobs = 1;
     long unit = 0;
+    const char *probe = getenv("APPSTS_PROBE");
+    if (probe)
+        return knuth_probe(cancheck, probe);
     const char *split = getenv("APPSTS_SPLIT");
-    if (split && sscanf(split, "%d,%d,%d", &split_row, &job, &jobs) != 3)
+    if (split && sscanf(split, "%d,%d,%d", &split_row, &job, &jobs) != 3) {
+        split_row = 0;
         jobs = 1;
+    }
+    /* APPSTS_START=N resumes a split job: units numbered below N are skipped.
+       Each unit a job starts is reported on stderr as "unit N". */
+    long start_unit = 0;
+    const char *start = getenv("APPSTS_START");
+    if (start)
+        start_unit = atol(start);
+    if (start_unit > 0 && split_row == 0) {
+        fprintf(stderr, "APPSTS_START needs APPSTS_SPLIT\n");
+        return FALSE;
+    }
 
     long automsize = 1;
 
@@ -333,9 +479,12 @@ int backtrack(bool (*complete)(struct incidence_matrix *, long, void *),
 
             /* Split the search into independent jobs: at split_row, number the
                canonical partial designs and keep only those with unit % jobs == job. */
-            if (flg && jobs > 1 && point + 1 == split_row) {
-                if (unit++ % jobs != job)
+            if (flg && split_row > 0 && point + 1 == split_row) {
+                const long u = unit++;
+                if (u < start_unit || (jobs > 1 && u % jobs != job))
                     flg = 0;
+                else
+                    fprintf(stderr, "unit %ld\n", u);
             }
 
             /* Now if the rows are in lex order, and the design is canonical,
