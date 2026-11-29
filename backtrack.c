@@ -95,7 +95,7 @@ static int forms_pasch(int, int);
 /* this method converts a block to a lex numbering - an upper bound for
    the number of points to be considered can be passed in as the int
    parameter */
-static int block_to_lex(point_bits, int);
+static int block_to_lex(point_bits_t, int);
 
 int set_default_bounds(struct bounds *b, const int points) {
     /* special cases */
@@ -275,8 +275,46 @@ void cleanup_backtrack(void) {
    the per-probe estimates are unbiased for the number of nodes per level, the
    number of complete designs, and the CPU time of the full search.
    --------------------------------------------------------------------------- */
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <time.h>
+
+/* Parse one unsigned base-10 number at *cursor, which must be followed by
+   the character stop ('\0' for the end of the string). On success, store it,
+   move *cursor past stop and return TRUE. Signs, empty fields, trailing text
+   and overflow are rejected (atol and sscanf cannot report any of these). */
+static bool parse_field(const char **cursor, const char stop, unsigned long long *value) {
+    const char *s = *cursor;
+    char *end;
+    if (*s < '0' || *s > '9')
+        return FALSE;
+    errno = 0;
+    const unsigned long long number = strtoull(s, &end, 10);
+    if (errno == ERANGE || *end != stop)
+        return FALSE;
+    *value = number;
+    *cursor = stop ? end + 1 : end;
+    return TRUE;
+}
+
+/* Parse a non-negative long, followed by stop. */
+static bool parse_long_field(const char **cursor, const char stop, long *value) {
+    unsigned long long number;
+    if (!parse_field(cursor, stop, &number) || number > LONG_MAX)
+        return FALSE;
+    *value = (long) number;
+    return TRUE;
+}
+
+/* Parse a non-negative int, followed by stop. */
+static bool parse_int_field(const char **cursor, const char stop, int *value) {
+    unsigned long long number;
+    if (!parse_field(cursor, stop, &number) || number > INT_MAX)
+        return FALSE;
+    *value = (int) number;
+    return TRUE;
+}
 
 static unsigned long long probe_rng;
 
@@ -328,8 +366,13 @@ static int probe_children(const int point, const int *cancheck, const long targe
 static int knuth_probe(const int *cancheck, const char *spec) {
     unsigned long long seed = 1;
     long probes = 1000;
-    if (sscanf(spec, "%llu,%ld", &seed, &probes) < 1 || probes < 1) {
-        fprintf(stderr, "APPSTS_PROBE must be \"seed,probes\"\n");
+    /* "seed" alone keeps the default number of probes. */
+    const char *cursor = spec;
+    const bool ok = strchr(spec, ',')
+        ? parse_field(&cursor, ',', &seed) && parse_long_field(&cursor, '\0', &probes)
+        : parse_field(&cursor, '\0', &seed);
+    if (!ok || probes < 1) {
+        fprintf(stderr, "APPSTS_PROBE must be \"seed,probes\" with probes >= 1, got \"%s\"\n", spec);
         return FALSE;
     }
     probe_rng = seed ? seed : 88172645463325252ULL;
@@ -411,16 +454,26 @@ int backtrack(bool (*complete)(struct incidence_matrix *, long, void *),
     if (probe)
         return knuth_probe(cancheck, probe);
     const char *split = getenv("APPSTS_SPLIT");
-    if (split && sscanf(split, "%d,%d,%d", &split_row, &job, &jobs) != 3) {
-        split_row = 0;
-        jobs = 1;
+    if (split) {
+        /* A bad value is an error, not "no split": otherwise every job of a
+           split run would silently search the whole tree. */
+        const char *cursor = split;
+        if (!parse_int_field(&cursor, ',', &split_row) || !parse_int_field(&cursor, ',', &job)
+            || !parse_int_field(&cursor, '\0', &jobs)
+            || split_row < 1 || split_row > p || jobs < 1 || job >= jobs) {
+            fprintf(stderr, "APPSTS_SPLIT must be \"row,job,jobs\" with 1 <= row <= %d "
+                            "and 0 <= job < jobs, got \"%s\"\n", p, split);
+            return FALSE;
+        }
     }
     /* APPSTS_START=N resumes a split job: units numbered below N are skipped.
        Each unit a job starts is reported on stderr as "unit N". */
     long start_unit = 0;
     const char *start = getenv("APPSTS_START");
-    if (start)
-        start_unit = atol(start);
+    if (start && !parse_long_field(&start, '\0', &start_unit)) {
+        fprintf(stderr, "APPSTS_START must be a unit number, got \"%s\"\n", start);
+        return FALSE;
+    }
     if (start_unit > 0 && split_row == 0) {
         fprintf(stderr, "APPSTS_START needs APPSTS_SPLIT\n");
         return FALSE;
@@ -582,7 +635,7 @@ static int remove_point(const int point) {
 #ifdef ASSERTIONS
                 assert(j < max_blocks);
 #endif
-                sbit(imatrix.cols[j].v, point, 0);
+                SBIT(imatrix.cols[j].v, point, 0);
                 imatrix.cols[j].n[imatrix.cols[j].c - 1] = -1;
                 --(imatrix.cols[j].c);
 
@@ -597,7 +650,7 @@ static int remove_point(const int point) {
 
 /* Given a point number, transfer the information from the cellcs
    array to the incidence matrix */
-static int add_point(int point) {
+static int add_point(const int point) {
     int bound, lower_bound, index;
     int pp1, tmp;
 
@@ -613,7 +666,7 @@ static int add_point(int point) {
             assert(index < max_blocks);
 #endif
             /* set the bit in the bitmask */
-            sbit(imatrix.cols[index].v, point, 1);
+            SBIT(imatrix.cols[index].v, point, 1);
 
             /* record a 1 being added to I */
             ++num_ones;
@@ -645,7 +698,7 @@ static int add_point(int point) {
     return TRUE;
 }
 
-int calculate_cells(int row) {
+int calculate_cells(const int row) {
     int i, j;
 
 #ifdef ASSERTIONS
@@ -1056,7 +1109,7 @@ static void pair_remove(const int col) {
 }
 
 static int forms_pasch(const int col, const int point) {
-    point_bits block1, block2, block3, block4;
+    point_bits_t block1, block2, block3, block4;
     int l1, l2;
     int index1, index2, index3;
 
@@ -1078,7 +1131,7 @@ static int forms_pasch(const int col, const int point) {
 
     /* Create a temporary bitset representing the modified column. */
     block1 = imatrix.cols[col].v;
-    sbit(block1, point, 1);
+    SBIT(block1, point, 1);
 
     /* Determine out of the points making up the column which
        one has the lowest rs. Since lex ordering determines that
@@ -1109,7 +1162,7 @@ static int forms_pasch(const int col, const int point) {
 
                 /* Set up block2. */
                 block2 = imatrix.cols[index1].v;
-                sbit(block2, point, 1);
+                SBIT(block2, point, 1);
 
                 /* This is a complete block containing the point; now we need a third
                    block containing l2. */
@@ -1183,12 +1236,12 @@ static int forms_pasch(const int col, const int point) {
     return FALSE;
 }
 
-static int block_to_lex(const point_bits block, const int max) {
+static int block_to_lex(const point_bits_t block, const int max) {
     int ps[3];
     int i, j, lex;
 
 #ifdef ASSERTIONS
-    assert(max < POINT_BITS);
+    assert(max < point_bits);
 #endif
 
     /* This is inefficient, but may be better than searching across max_blocks. */

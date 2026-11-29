@@ -15,6 +15,12 @@ target_compile_definitions(antipasch_psts PRIVATE
     $<$<BOOL:${APPSTS_STATS}>:STATS>
     $<$<BOOL:${APPSTS_STATIC_LEX}>:STATIC_LEX>
     $<$<CONFIG:Debug>:DEBUG;ASSERTIONS>)
+# sqrt and fmax (APPSTS_PROBE) live in a separate libm on Linux; macOS and
+# MSVC have no separate math library.
+find_library(MATH_LIBRARY m)
+if(MATH_LIBRARY)
+    target_link_libraries(antipasch_psts PRIVATE ${MATH_LIBRARY})
+endif()
 if(MSVC)
     target_compile_options(antipasch_psts PRIVATE /W4)
 else()
@@ -29,6 +35,15 @@ if(APPSTS_SANITIZERS)
     endif()
 endif()
 
+# Dedicated search for maximal anti-Pasch PSTS(16); see leave-search/README.md.
+add_executable(ap16 leave-search/ap16.c)
+set_target_properties(ap16 PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(ap16 PRIVATE /W4)
+else()
+    target_compile_options(ap16 PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -36,6 +51,10 @@ if(BUILD_TESTING)
         add_test(NAME generator_regression
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_generator.py"
                     "$<TARGET_FILE:antipasch_psts>")
+        # Independent check of the v = 16 catalogue (about 90 seconds).
+        add_test(NAME leave_search_catalogue
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/catalogue.py"
+                    check "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/ap16-catalogue.txt")
     else()
         message(STATUS "Python3 unavailable: CLI regression test disabled")
     endif()

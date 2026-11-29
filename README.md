@@ -11,6 +11,11 @@ The executable runs locally in one process on one thread; large searches can
 be split across several processes (see [Environment variables](#environment-variables)). No server, network
 connection, or Python runtime is required to run the generator.
 
+The complete classification of maximal anti-Pasch PSTS(16), all 17,223
+isomorphism classes, comes from a dedicated search in
+[`leave-search/`](leave-search/README.md), with its catalogue and an
+independent checker.
+
 ## Requirements
 
 - CMake 3.20 or newer.
@@ -52,7 +57,7 @@ The 9-point example produces this design line, followed by statistics and CPU
 time because `-s` and `-t` were selected:
 
 ```text
-Design 9-1: 012 034 056 078 135 147 168 238 246 257 367 458 (automsize: 432, mitres:36, #DistDesigns: 840)
+Design 9-1: 012 034 056 078 135 147 168 238 246 257 367 458 (automsize: 432, mitres: 36, #DistDesigns: 840)
 ```
 
 Designs are numbered `v-1`, `v-2`, and so on in reporting order, starting at

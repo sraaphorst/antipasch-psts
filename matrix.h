@@ -1,6 +1,6 @@
 /* matrix.h
  *
- * Functions to create and destroy 2 and 3 dimensional matrices.
+ * Functions to create and destroy 2- and 3-dimensional matrices.
  */
 
 #ifndef MATRIX_H

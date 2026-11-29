@@ -18,6 +18,6 @@ void cleanup_lexicographic(void);
 int p_to_lex(int, int, int);
 
 /* convert from a lexicographical numbering to three points */
-void lex_to_p(int, int*, int*, int*);
+void lex_to_p(int, int *, int *, int *);
 
 #endif
