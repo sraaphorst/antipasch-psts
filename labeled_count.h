@@ -24,6 +24,8 @@ enum labeled_count_result {
 enum labeled_count_result labeled_count_orbit(struct labeled_count *, int points, uint64_t automsize);
 bool labeled_count_add(struct labeled_count *total, const struct labeled_count *term);
 void labeled_count_print(FILE *, const struct labeled_count *);
+/* Print decimal digits with locale-independent comma thousands separators. */
+void labeled_count_print_grouped(FILE *, const struct labeled_count *);
 void labeled_count_free(struct labeled_count *);
 
 #endif

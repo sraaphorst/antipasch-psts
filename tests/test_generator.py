@@ -19,23 +19,31 @@ def run(*args, success=True):
         factorial = math.factorial(int(args[-1]))
         counts = []
         for line in result.stdout.splitlines():
-            if line.startswith('Design:'):
+            if line.startswith('Design '):
+                prefix = re.match(r'Design (\d+)-(\d+):', line)
+                assert prefix and int(prefix[1]) == int(args[-1]), line
+                assert int(prefix[2]) == len(counts) + 1, line
                 automsize = int(re.search(r'automsize: (\d+)', line).group(1))
-                count = int(re.search(r'#DistDesigns: (\d+)\)', line).group(1))
+                count_text = re.search(r'#DistDesigns: ([0-9,]+)\)', line).group(1)
+                count = int(count_text.replace(',', ''))
+                assert count_text == f'{count:,}', line
                 assert automsize > 0 and factorial % automsize == 0, line
                 assert count == factorial // automsize, line
                 counts.append(count)
         summary = result.stdout.splitlines()[-1]
-        assert summary == f'Total #DistDesigns: {sum(counts)}', result.stdout
+        assert summary == f'Total #DistDesigns: {sum(counts):,}', result.stdout
     return result.stdout
 
 
 def check_designs(points, expected_blocks, expected_automorphisms):
     output = run(points)
-    lines = [line for line in output.splitlines() if line.startswith('Design:')]
+    lines = [line for line in output.splitlines() if line.startswith('Design ')]
     assert len(lines) == 1, output
-    blocks = [tuple(map(int, block.split(', ')))
-              for block in re.findall(r'\{([^}]+)\}', lines[0])]
+    alphabet = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/'
+    block_text = lines[0].split(': ', 1)[1].split(' (', 1)[0]
+    blocks = [tuple(alphabet.index(label) for label in block)
+              for block in block_text.split()]
+    assert all(len(block) == 3 for block in blocks), output
     assert len(blocks) == expected_blocks, output
     pairs = set()
     for block in blocks:
@@ -57,7 +65,7 @@ def check_designs(points, expected_blocks, expected_automorphisms):
         vertices = [v for block in five for v in block]
         degrees = sorted(vertices.count(v) for v in set(vertices))
         mitres += degrees == [2, 2, 2, 2, 2, 2, 3]
-    reported = int(re.search(r', mitres: (\d+),', output).group(1))
+    reported = int(re.search(r', mitres:(\d+),', output).group(1))
     assert reported == mitres, (reported, mitres, output)
     if points == 9:
         assert reported == 36, output
@@ -78,7 +86,7 @@ if '-s ' in help_text:
     assert 'canonicity checks' in stats
 if '-p ' in help_text:
     matrices = run('-pcq', 3)
-    assert 'Partial Design:' in matrices and 'Design:' in matrices
+    assert 'Partial Design:' in matrices and 'Design 3-1:' in matrices
 check_designs(3, 1, 6)
 check_designs(5, 2, 8)
 check_designs(6, 3, 6)
@@ -88,7 +96,7 @@ assert run(4) == 'Total #DistDesigns: 0\n'
 # This search reports two classes. Independently enumerate all labeled
 # four-block PSTS covering seven points; none can be a six-point Pasch.
 multiple = run('-b1', '-B4', 7)
-assert len([line for line in multiple.splitlines() if line.startswith('Design:')]) == 2
+assert len([line for line in multiple.splitlines() if line.startswith('Design ')]) == 2
 triples = list(itertools.combinations(range(7), 3))
 labeled_total = 0
 for blocks in itertools.combinations(triples, 4):
@@ -96,7 +104,7 @@ for blocks in itertools.combinations(triples, 4):
     pairs = [pair for block in blocks for pair in itertools.combinations(block, 2)]
     labeled_total += len(vertices) == 7 and len(set(pairs)) == 12
 assert labeled_total == 2100
-assert multiple.splitlines()[-1] == f'Total #DistDesigns: {labeled_total}'
+assert multiple.splitlines()[-1] == f'Total #DistDesigns: {labeled_total:,}'
 assert run('-C', '-', 3) == run(3)
 assert run('-C', '-0,1-2', 3) == run(3)
 assert run('-C', '2-', 3) == run(3)

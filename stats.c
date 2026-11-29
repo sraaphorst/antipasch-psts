@@ -9,148 +9,125 @@
 #include "common.h"
 #include "stats.h"
 
-/* declare the stats structures */
-
-/* the number of points */
+/* Number of points. */
 static int p;
 
-/* the number of partial designs generated */
+/* Number partial designs generated. */
 static long pd;
 
-/* the number of complete designs generated */
+/* Number complete designs generated. */
 static long cd;
 
-/* the number of canonicity checks by row */
-static long *canoncheckrow;
+/* Number canonicity checks by row. */
+static long *canon_checks_by_row;
 
-/* the number of isomorphisms rejected by row */
-static long *isorejrow;
+/* Number isomorphisms rejected by row. */
+static long *iso_rejects_by_row;
 
-/* the number of partial designs checked by the canonicity check
-   - this serves as a better approximation of time spent doing
-   canonicity checks */
-static long canonpd;
+/* Number of partial designs checked by the canonicity check.
+   This serves as a better approximation of time spent doing canonicity checks. */
+static long canon_partial_design_checks;
 
-/* the time at which the program was started and ended */
+/* Time at which the program was started and ended. */
 static clock_t start;
 static clock_t stop;
 
-int init_stats(int points)
-{
-  int i;
+int init_stats(const int points) {
+    p = points;
+    pd = 0;
+    cd = 0;
+    canon_partial_design_checks = 0;
+    canon_checks_by_row = 0;
+    iso_rejects_by_row = 0;
 
-  p = points;
-  pd = 0;
-  cd = 0;
-  canonpd = 0;
-  canoncheckrow = 0;
-  isorejrow = 0;
+    if (!((canon_checks_by_row = calloc(p, sizeof(long))))) {
+        cleanup_stats();
+        return FALSE;
+    }
 
-  if (!(canoncheckrow = calloc(p, sizeof(long)))) {
-    cleanup_stats();
-    return FALSE;
-  }
+    if (!((iso_rejects_by_row = calloc(p, sizeof(long))))) {
+        cleanup_stats();
+        return FALSE;
+    }
 
-  if (!(isorejrow = calloc(p, sizeof(long)))) {
-    cleanup_stats();
-    return FALSE;
-  }
+    for (int i = 0; i < p; ++i)
+        canon_checks_by_row[i] = iso_rejects_by_row[i] = 0;
 
-  for (i=0; i < p; ++i)
-    canoncheckrow[i] = isorejrow[i] = 0;
-
-  return TRUE;
+    return TRUE;
 }
 
-void cleanup_stats(void)
-{
-  if (canoncheckrow)
-    free(canoncheckrow);
-  if (isorejrow)
-    free(isorejrow);
-  canoncheckrow = NULL;
-  isorejrow = NULL;
-
+void cleanup_stats(void) {
+    if (canon_checks_by_row)
+        free(canon_checks_by_row);
+    if (iso_rejects_by_row)
+        free(iso_rejects_by_row);
+    canon_checks_by_row = NULL;
+    iso_rejects_by_row = NULL;
 }
 
-void stats_record_partial(void)
-{
-  ++pd;
+void stats_record_partial(void) {
+    ++pd;
 }
 
-void stats_record_complete(void)
-{
-  ++cd;
+void stats_record_complete(void) {
+    ++cd;
 }
 
-void stats_record_canonicity_check(int point)
-{
+void stats_record_canonicity_check(const int point) {
 #ifdef ASSERTIONS
-  assert(point >= 0);
-  assert(point < p);
+    assert(point >= 0);
+    assert(point < p);
 #endif
 
-  ++canoncheckrow[point];
+    ++canon_checks_by_row[point];
 }
 
-void stats_record_isomorphism_rejection(int point)
-{
+void stats_record_isomorphism_rejection(const int point) {
 #ifdef ASSERTIONS
-  assert(point >= 0);
-  assert(point < p);
+    assert(point >= 0);
+    assert(point < p);
 #endif
 
-  ++isorejrow[point];
+    ++iso_rejects_by_row[point];
 }
 
-void stats_start_timer(void)
-{
-  start = clock();
+void stats_start_timer(void) {
+    start = clock();
 }
 
-void stats_stop_timer(void)
-{
-  stop = clock();
+void stats_stop_timer(void) {
+    stop = clock();
 }
 
-double stats_get_time_taken(void)
-{
-  if (start == (clock_t)-1 || stop == (clock_t)-1)
-    return 0.0;
-  return ((double)stop - (double)start) / CLOCKS_PER_SEC;
+double stats_get_time_taken(void) {
+    if (start == (clock_t) -1 || stop == (clock_t) -1)
+        return 0.0;
+    return ((double) stop - (double) start) / CLOCKS_PER_SEC;
 }
 
-void stats_record_canon_pd(void)
-{
-  ++canonpd;
+void stats_record_canon_pd(void) {
+    ++canon_partial_design_checks;
 }
 
-long stats_get_canon_pd(void)
-{
-  return canonpd;
+long stats_get_canon_pd(void) {
+    return canon_partial_design_checks;
 }
 
-long stats_get_num_partial(void)
-{
-  return pd;
+long stats_get_num_partial(void) {
+    return pd;
 }
 
-long stats_get_num_complete(void)
-{
-  return cd;
+long stats_get_num_complete(void) {
+    return cd;
 }
 
-void stats_display_isomorphism_rejection(FILE *f)
-{
-  int i;
-  double rejrate;
-
-  fprintf(f, "Isomorphism rejection information:\n");
-  for (i=0; i < p; ++i) {
-    rejrate = (canoncheckrow[i]
-	       ? ((double) isorejrow[i]) / ((double) canoncheckrow[i]) * 100
-	       : 0);
-    fprintf(f, "\tAt row %2d, rejected: %8ld  checked: %8ld (%0.2f%% rejection)\n",
-	    i, isorejrow[i], canoncheckrow[i], rejrate);
-  }
+void stats_display_isomorphism_rejection(FILE *f) {
+    fprintf(f, "Isomorphism rejection information:\n");
+    for (int i = 0; i < p; ++i) {
+        const double rejection_rate = canon_checks_by_row[i]
+                                          ? (double) iso_rejects_by_row[i] / (double) canon_checks_by_row[i] * 100
+                                          : 0;
+        fprintf(f, "\tAt row %2d, rejected: %8ld  checked: %8ld (%0.2f%% rejection)\n",
+                i, iso_rejects_by_row[i], canon_checks_by_row[i], rejection_rate);
+    }
 }

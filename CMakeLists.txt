@@ -8,7 +8,7 @@ option(APPSTS_STATIC_LEX "Precompute triple lookup tables" ON)
 option(APPSTS_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 
 add_executable(antipasch_psts
-    antipasch_psts.c backtrack.c canonicity.c labeled_count.c lexicographic.c matrix.c mitres.c stats.c)
+    antipasch_psts.c backtrack.c canonicity.c design_output.c labeled_count.c lexicographic.c matrix.c mitres.c stats.c)
 set_target_properties(antipasch_psts PROPERTIES
     C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 target_compile_definitions(antipasch_psts PRIVATE
@@ -39,7 +39,7 @@ if(BUILD_TESTING)
     else()
         message(STATUS "Python3 unavailable: CLI regression test disabled")
     endif()
-    add_executable(test_helpers tests/test_helpers.c labeled_count.c lexicographic.c matrix.c mitres.c)
+    add_executable(test_helpers tests/test_helpers.c design_output.c labeled_count.c lexicographic.c matrix.c mitres.c)
     target_include_directories(test_helpers PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     set_target_properties(test_helpers PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     target_compile_definitions(test_helpers PRIVATE $<$<BOOL:${APPSTS_STATIC_LEX}>:STATIC_LEX>)

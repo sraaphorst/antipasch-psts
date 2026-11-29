@@ -14,14 +14,15 @@
 struct bounds {
   int lor, upr;
   int lob, upb;
-
 };
 
 /* structure of a column in the incidence matrix */
 struct incidence_col {
   point_bits v;
-  int n[3];  /* quick way to access triples - it is helpful to have
-	       both representations - a bit string and a triple */
+
+  /* quick way to access triples - it is helpful to have both representations - a bit string and a triple */
+  int n[3];
+
   int c;
 };
 
@@ -29,8 +30,9 @@ struct incidence_col {
 struct incidence_matrix {
   struct incidence_col *cols;
   int maxb;
-  int b;     /* the number of blocks */
 
+  /* the number of blocks */
+  int b;
 };
 
 /* given the number of points, this function sets up the default bounds */
@@ -46,7 +48,7 @@ int backtrack(bool (*)(struct incidence_matrix*, long, void*),
 #ifdef DEBUG
 	      void (*)(struct incidence_matrix*, void*),
 #endif
-	      int*,
+	      const int*,
 	      void*);
 
 #endif

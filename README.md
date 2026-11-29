@@ -51,10 +51,17 @@ The 9-point example produces this design line, followed by statistics and CPU
 time because `-s` and `-t` were selected:
 
 ```text
-Design: {0, 1, 2} {0, 3, 4} {0, 5, 6} {0, 7, 8} {1, 3, 5} {1, 4, 7} {1, 6, 8} {2, 3, 8} {2, 4, 6} {2, 5, 7} {3, 6, 7} {4, 5, 8} (automsize: 432, mitres: 36, #DistDesigns: 840)
+Design 9-1: 012 034 056 078 135 147 168 238 246 257 367 458 (automsize: 432, mitres:36, #DistDesigns: 840)
 ```
 
-Point labels are zero-based. `automsize` is the size of the design's
+Designs are numbered `v-1`, `v-2`, and so on in reporting order, starting at
+1 for each invocation. Each block is three adjacent point symbols; spaces
+separate blocks. Point labels are zero-based: `0`–`9` represent points 0–9,
+`a`–`z` represent 10–35, `A`–`Z` represent 36–61, and `+` and `/` represent
+62 and 63. For example, `{0, 9, 10}` becomes `09a`, and `{7, 10, 13}`
+becomes `7ad`. Symbols are case-sensitive.
+
+`automsize` is the size of the design's
 automorphism group, and `mitres` is its number of distinct five-block mitre
 configurations. A mitre consists of three blocks `{a,b,c}`, `{a,d,e}`,
 `{a,f,g}` through a centre `a`, and transversals `{b,d,f}` and `{c,e,g}`,
@@ -62,7 +69,8 @@ on seven distinct points. Each configuration is counted once, even when
 contained in a larger design.
 
 `#DistDesigns` is `v! / automsize`, the number of distinct labeled designs in
-this isomorphism class by the orbit-stabilizer theorem. Before reporting a
+this isomorphism class by the orbit-stabilizer theorem. Labeled counts and
+the final total use comma thousands separators, such as `87,178,291,200`. Before reporting a
 design, the program checks that the group size is positive and divides `v!`
 exactly; a violation prints an error and terminates with a nonzero exit status.
 Counts use exact integer arithmetic with no extra library dependency, including
@@ -77,7 +85,7 @@ classes, not just those with the final maximum block count.
 The default replication and block bounds depend on the point count. As larger
 designs are discovered, the search raises its lower block bound; previously
 printed smaller designs remain in the output. Some bounds admit no designs,
-in which case no `Design:` lines are printed. Large searches can take
+in which case no numbered design lines are printed. Large searches can take
 substantial time.
 
 ## Command-line options
@@ -116,7 +124,8 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 `BUILD_TESTING` defaults to `ON`. C helper tests cover bit operations at all 64
-positions, triple-index round trips, mitre fixtures, exact labeled counts, and
+positions, triple-index round trips, mitre fixtures, compact output formatting,
+exact labeled counts, and
 Lagrange checks (including arithmetic through `64!`). If Python 3 is
 available at configuration time, CLI tests also check argument validation,
 pair uniqueness, absence of Pasch configurations, automorphism counts, and

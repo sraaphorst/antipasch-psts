@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "common.h"
+#include "design_output.h"
 #include "labeled_count.h"
 #include "lexicographic.h"
 #include "matrix.h"
@@ -10,12 +11,10 @@
   fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
   return EXIT_FAILURE; } } while (0)
 
-static bool count_equals(const struct labeled_count *count, const char *expected)
+static bool file_equals(FILE *file, const char *expected)
 {
-  FILE *file = tmpfile();
   if (!file)
     return false;
-  labeled_count_print(file, count);
   rewind(file);
   char text[256];
   size_t size = fread(text, 1, sizeof text - 1, file);
@@ -25,17 +24,77 @@ static bool count_equals(const struct labeled_count *count, const char *expected
   return ok && strcmp(text, expected) == 0;
 }
 
+static bool count_equals(const struct labeled_count *count, const char *expected)
+{
+  FILE *file = tmpfile();
+  if (!file)
+    return false;
+  labeled_count_print(file, count);
+  return file_equals(file, expected);
+}
+
+static bool grouped_count_equals(const struct labeled_count *count, const char *expected)
+{
+  FILE *file = tmpfile();
+  if (!file)
+    return false;
+  labeled_count_print_grouped(file, count);
+  return file_equals(file, expected);
+}
+
+static int test_design_output(void)
+{
+  struct incidence_col blocks[] = {
+    {.n = {0, 1, 2}}, {.n = {0, 3, 4}}, {.n = {0, 5, 6}},
+    {.n = {0, 7, 8}}, {.n = {0, 9, 10}}, {.n = {0, 11, 12}},
+    {.n = {1, 3, 5}}, {.n = {1, 4, 7}}, {.n = {1, 6, 9}},
+    {.n = {1, 8, 13}}, {.n = {1, 10, 11}}, {.n = {2, 3, 12}},
+    {.n = {2, 4, 6}}, {.n = {2, 5, 7}}, {.n = {2, 8, 9}},
+    {.n = {2, 11, 13}}, {.n = {3, 6, 13}}, {.n = {3, 7, 11}},
+    {.n = {3, 8, 10}}, {.n = {4, 5, 10}}, {.n = {4, 8, 12}},
+    {.n = {4, 9, 13}}, {.n = {5, 9, 11}}, {.n = {5, 12, 13}},
+    {.n = {6, 8, 11}}, {.n = {6, 10, 12}}, {.n = {7, 9, 12}},
+    {.n = {7, 10, 13}}
+  };
+  struct incidence_matrix design = {.cols = blocks, .b = 28};
+  struct labeled_count labeled = {0};
+  CHECK(labeled_count_orbit(&labeled, 14, 1) == LABELED_COUNT_OK);
+  FILE *out = tmpfile();
+  CHECK(out);
+  print_design(out, 14, 1, &design, 1, 20, &labeled);
+  CHECK(file_equals(out,
+      "Design 14-1: 012 034 056 078 09a 0bc 135 147 169 18d 1ab 23c 246 257 289 2bd "
+      "36d 37b 38a 45a 48c 49d 59b 5cd 68b 6ac 79c 7ad "
+      "(automsize: 1, mitres:20, #DistDesigns: 87,178,291,200)\n"));
+  /* Exercise the rest of the alphabet without running an enormous search. */
+  blocks[0] = (struct incidence_col){.n = {9, 10, 11}};
+  blocks[1] = (struct incidence_col){.n = {35, 36, 61}};
+  blocks[2] = (struct incidence_col){.n = {62, 63, 0}};
+  design.b = 3;
+  out = tmpfile();
+  CHECK(out);
+  print_design(out, 64, 2, &design, 1, 0, &labeled);
+  CHECK(file_equals(out, "Design 64-2: 9ab zAZ +/0 (automsize: 1, mitres:0, #DistDesigns: 87,178,291,200)\n"));
+  labeled_count_free(&labeled);
+  return EXIT_SUCCESS;
+}
+
 int main(void)
 {
+  CHECK(test_design_output() == EXIT_SUCCESS);
   struct labeled_count orbit = {0}, total = {0};
   CHECK(count_equals(&total, "0"));
+  CHECK(grouped_count_equals(&total, "0"));
   CHECK(labeled_count_orbit(&orbit, 9, 432) == LABELED_COUNT_OK);
   CHECK(count_equals(&orbit, "840"));
+  CHECK(grouped_count_equals(&orbit, "840"));
   CHECK(labeled_count_add(&total, &orbit));
   CHECK(labeled_count_orbit(&orbit, 11, 8) == LABELED_COUNT_OK);
   CHECK(count_equals(&orbit, "4989600"));
+  CHECK(grouped_count_equals(&orbit, "4,989,600"));
   CHECK(labeled_count_add(&total, &orbit));
   CHECK(count_equals(&total, "4990440"));
+  CHECK(grouped_count_equals(&total, "4,990,440"));
   CHECK(labeled_count_orbit(&orbit, 3, 0) == LABELED_COUNT_INVALID);
   CHECK(labeled_count_orbit(&orbit, 3, 4) == LABELED_COUNT_INVALID);
   CHECK(labeled_count_orbit(&orbit, 3, 12) == LABELED_COUNT_INVALID);
@@ -48,6 +107,7 @@ int main(void)
   CHECK(count_equals(&orbit, "1"));
   CHECK(labeled_count_orbit(&orbit, 20, 1) == LABELED_COUNT_OK);
   CHECK(count_equals(&orbit, "2432902008176640000"));
+  CHECK(grouped_count_equals(&orbit, "2,432,902,008,176,640,000"));
   CHECK(labeled_count_orbit(&orbit, 21, 1) == LABELED_COUNT_OK);
   CHECK(count_equals(&orbit, "51090942171709440000"));
   CHECK(labeled_count_orbit(&orbit, 64, UINT64_C(9223372036854775808)) == LABELED_COUNT_OK);

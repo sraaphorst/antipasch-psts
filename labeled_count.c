@@ -97,6 +97,28 @@ void labeled_count_print(FILE *out, const struct labeled_count *count)
     fprintf(out, "%09" PRIu32, count->digits[i - 1]);
 }
 
+void labeled_count_print_grouped(FILE *out, const struct labeled_count *count)
+{
+  if (!count->size) {
+    fputc('0', out);
+    return;
+  }
+  /* Each base-10^9 limb contains exactly three groups of three digits. */
+  uint32_t top = count->digits[count->size - 1];
+  if (top >= UINT32_C(1000000))
+    fprintf(out, "%" PRIu32 ",%03" PRIu32 ",%03" PRIu32,
+            top / UINT32_C(1000000), top / 1000 % 1000, top % 1000);
+  else if (top >= 1000)
+    fprintf(out, "%" PRIu32 ",%03" PRIu32, top / 1000, top % 1000);
+  else
+    fprintf(out, "%" PRIu32, top);
+  for (size_t i = count->size - 1; i > 0; --i) {
+    uint32_t part = count->digits[i - 1];
+    fprintf(out, ",%03" PRIu32 ",%03" PRIu32 ",%03" PRIu32,
+            part / UINT32_C(1000000), part / 1000 % 1000, part % 1000);
+  }
+}
+
 void labeled_count_free(struct labeled_count *count)
 {
   free(count->digits);

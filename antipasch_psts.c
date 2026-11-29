@@ -1,6 +1,6 @@
 /* Local anti-Pasch partial Steiner triple system generator. */
 #include <errno.h>
-#include <inttypes.h>
+#include <stdint.h>
 #include <limits.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "backtrack.h"
+#include "design_output.h"
 #include "labeled_count.h"
 #include "lexicographic.h"
 #include "mitres.h"
@@ -53,11 +54,10 @@ static void usage(FILE *out, const char *program)
 static bool parse_number(const char *text, int *value)
 {
   char *end;
-  long number;
   if (!text || *text < '0' || *text > '9')
     return false;
   errno = 0;
-  number = strtol(text, &end, 10);
+  long number = strtol(text, &end, 10);
   if (errno == ERANGE || *end || number > INT_MAX)
     return false;
   *value = (int)number;
@@ -190,11 +190,16 @@ struct context {
   struct options *options;
   int points;
   struct labeled_count total;
+  uint64_t designs_reported;
 };
 
 static bool complete_design(struct incidence_matrix *matrix, long automsize, void *userdata)
 {
   struct context *context = userdata;
+  if (context->designs_reported == UINT64_MAX) {
+    fprintf(stderr, "Design number exceeds uint64_t capacity\n");
+    return false;
+  }
   struct labeled_count labeled = {0};
   enum labeled_count_result result = labeled_count_orbit(
       &labeled, context->points, automsize > 0 ? (uint64_t)automsize : 0);
@@ -212,12 +217,8 @@ static bool complete_design(struct incidence_matrix *matrix, long automsize, voi
   if (context->options->complete)
     display_matrix(matrix, context->options, context->points);
 #endif
-  printf("Design:");
-  for (int i = 0; i < matrix->b; ++i)
-    printf(" {%d, %d, %d}", matrix->cols[i].n[0], matrix->cols[i].n[1], matrix->cols[i].n[2]);
-  printf(" (automsize: %ld, mitres: %" PRIu64 ", #DistDesigns: ", automsize, count_mitres(matrix));
-  labeled_count_print(stdout, &labeled);
-  puts(")");
+  print_design(stdout, context->points, ++context->designs_reported,
+               matrix, automsize, count_mitres(matrix), &labeled);
   labeled_count_free(&labeled);
   return true;
 }
@@ -231,15 +232,15 @@ static void partial_design(struct incidence_matrix *matrix, void *userdata)
 }
 #endif
 
-int main(int argc, char **argv)
+int main(const int argc, char **argv)
 {
   struct options options = {.bounds = {-1, -1, -1, -1}};
   struct context context = {.options = &options};
   struct bounds bounds;
   int points = 0;
   int result = EXIT_FAILURE;
-  int *cancheck = NULL;
 
+  setvbuf(stdout, NULL, _IOLBF, 0);
   if (argc == 2 && (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help"))) {
     usage(stdout, argv[0]);
     return EXIT_SUCCESS;
@@ -265,7 +266,7 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
-  cancheck = calloc((size_t)points, sizeof *cancheck);
+  int *cancheck = calloc((size_t) points, sizeof *cancheck);
   if (!cancheck) {
     fprintf(stderr, "Out of memory\n");
     goto cleanup;
@@ -310,9 +311,10 @@ int main(int argc, char **argv)
     printf("The program executed for %0.2f s (CPU time).\n", stats_get_time_taken());
 #endif
   printf("Total #DistDesigns: ");
-  labeled_count_print(stdout, &context.total);
+  labeled_count_print_grouped(stdout, &context.total);
   putchar('\n');
   result = EXIT_SUCCESS;
+
 cleanup:
   labeled_count_free(&context.total);
   free(cancheck);
