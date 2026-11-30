@@ -1,6 +1,6 @@
 # APPSTSGenerate
 
-APPSTSGenerate is a C17 command-line program that generates anti-Pasch partial
+APPSTSGenerate is a C23 command-line program that generates anti-Pasch partial
 Steiner triple systems (PSTS) up to isomorphism. A PSTS is a collection of
 three-point blocks in which each pair of points occurs in at most one block.
 The program uses backtracking and canonicity checks to find designs, then
@@ -11,15 +11,17 @@ The executable runs locally in one process on one thread; large searches can
 be split across several processes (see [Environment variables](#environment-variables)). No server, network
 connection, or Python runtime is required to run the generator.
 
-The complete classification of maximal anti-Pasch PSTS(16), all 17,223
-isomorphism classes, comes from a dedicated search in
-[`leave-search/`](leave-search/README.md), with its catalogue and an
-independent checker.
+The complete classifications of maximal anti-Pasch PSTS(16) (17,223
+isomorphism classes) and PSTS(17) (921 classes) come from dedicated searches
+in [`leave-search/`](leave-search/README.md), with their catalogues and
+independent checkers.
 
 ## Requirements
 
-- CMake 3.20 or newer.
-- A C17 compiler, such as Clang, GCC, or MSVC, and its build tools.
+- CMake 3.21 or newer.
+- A C23 compiler and its build tools: GCC 13 or newer, or Clang 19 or newer
+  (Apple Clang from Xcode 16.3 or newer). MSVC does not support C23 yet, so on
+  Windows use Clang.
 - Python 3 to run the CLI regression tests (optional for building and running
   the executable).
 

@@ -9,7 +9,7 @@
 /* One bit per point; unsigned shifts are defined even for the top bit. */
 typedef uint64_t point_bits_t;
 
-enum { point_bits = 64 };
+static constexpr int point_bits = 64;
 
 static inline int gbit(const point_bits_t value, const int pos) {
     return (int) ((value >> (point_bits - 1 - pos)) & UINT64_C(1));

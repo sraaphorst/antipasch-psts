@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(APPSTSGenerate VERSION 1.0.0 LANGUAGES C)
 
 include(GNUInstallDirs)
@@ -10,7 +10,7 @@ option(APPSTS_SANITIZERS "Enable address and undefined behavior sanitizers" OFF)
 add_executable(antipasch_psts
     antipasch_psts.c backtrack.c canonicity.c design_output.c labeled_count.c lexicographic.c matrix.c mitres.c stats.c)
 set_target_properties(antipasch_psts PROPERTIES
-    C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+    C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 target_compile_definitions(antipasch_psts PRIVATE
     $<$<BOOL:${APPSTS_STATS}>:STATS>
     $<$<BOOL:${APPSTS_STATIC_LEX}>:STATIC_LEX>
@@ -37,11 +37,20 @@ endif()
 
 # Dedicated search for maximal anti-Pasch PSTS(16); see leave-search/README.md.
 add_executable(ap16 leave-search/ap16.c)
-set_target_properties(ap16 PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+set_target_properties(ap16 PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 if(MSVC)
     target_compile_options(ap16 PRIVATE /W4)
 else()
     target_compile_options(ap16 PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
+endif()
+
+# Dedicated search for maximal anti-Pasch PSTS(17); see leave-search/README.md.
+add_executable(ap17 leave-search/ap17.c)
+set_target_properties(ap17 PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(ap17 PRIVATE /W4)
+else()
+    target_compile_options(ap17 PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
 endif()
 
 include(CTest)
@@ -55,12 +64,16 @@ if(BUILD_TESTING)
         add_test(NAME leave_search_catalogue
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/catalogue.py"
                     check "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/ap16-catalogue.txt")
+        # The same for v = 17 (a few seconds).
+        add_test(NAME leave_search_catalogue_17
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/catalogue17.py"
+                    check "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/ap17-catalogue.txt")
     else()
         message(STATUS "Python3 unavailable: CLI regression test disabled")
     endif()
     add_executable(test_helpers tests/test_helpers.c design_output.c labeled_count.c lexicographic.c matrix.c mitres.c)
     target_include_directories(test_helpers PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    set_target_properties(test_helpers PROPERTIES C_STANDARD 17 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+    set_target_properties(test_helpers PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
     target_compile_definitions(test_helpers PRIVATE $<$<BOOL:${APPSTS_STATIC_LEX}>:STATIC_LEX>)
     if(APPSTS_SANITIZERS)
         target_compile_options(test_helpers PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
