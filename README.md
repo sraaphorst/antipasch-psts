@@ -20,8 +20,8 @@ independent checkers.
 
 - CMake 3.21 or newer.
 - A C23 compiler and its build tools: GCC 13 or newer, or Clang 19 or newer
-  (Apple Clang from Xcode 16.3 or newer). MSVC does not support C23 yet, so on
-  Windows use Clang.
+  (Apple Clang from Xcode 16.3 or newer). Windows is not supported: MSVC has
+  no C23 support yet.
 - Python 3 to run the CLI regression tests (optional for building and running
   the executable).
 
@@ -38,13 +38,7 @@ cmake --build build --config Release --parallel
 ./build/antipasch_psts -ist 9
 ```
 
-These commands use a separate `build` directory. With a multi-configuration
-backend such as Visual Studio, the executable is in the configuration
-subdirectory; for example, on Windows run:
-
-```powershell
-.\build\Release\antipasch_psts.exe -ist 9
-```
+These commands use a separate `build` directory.
 
 The `--parallel` build option compiles source files concurrently; the generator
 itself runs sequentially.
@@ -222,8 +216,8 @@ cmake --build build-debug --config Debug --parallel
 ctest --test-dir build-debug -C Debug --output-on-failure
 ```
 
-GitHub Actions is configured to build and test Linux, macOS, and Windows
-releases, plus Linux sanitizer and alternate-feature builds.
+GitHub Actions is configured to build and test Linux and macOS releases, plus
+Linux sanitizer and alternate-feature builds.
 
 ## CMake options
 

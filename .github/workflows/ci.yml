@@ -29,13 +29,6 @@ jobs:
             sanitizers: "OFF"
             static_lex: "ON"
             stats: "ON"
-          - name: Windows release (Clang; MSVC has no C23 support yet)
-            os: windows-latest
-            cmake_args: -G Ninja -DCMAKE_C_COMPILER=clang
-            build_type: Release
-            sanitizers: "OFF"
-            static_lex: "ON"
-            stats: "ON"
           - name: Linux debug with sanitizers
             os: ubuntu-latest
             build_type: Debug
@@ -63,7 +56,6 @@ jobs:
           -DAPPSTS_SANITIZERS=${{ matrix.sanitizers }}
           -DAPPSTS_STATIC_LEX=${{ matrix.static_lex }}
           -DAPPSTS_STATS=${{ matrix.stats }}
-          ${{ matrix.cmake_args }}
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
       - name: Test
