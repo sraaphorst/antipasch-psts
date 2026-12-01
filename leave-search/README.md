@@ -206,7 +206,7 @@ These are **types 0, 1 and 2**.
 `ap18 t` fixes the leave edge 01 with type t (16 blocks), and skips designs
 with a leave edge of smaller type.
 
-| Case | Least type | |G| | L representatives | Classes |
+| Case | Least type | \|G\| | L representatives | Classes |
 | --- | --- | --- | --- | --- |
 | 0 | {8} | 32 | 21,994 | 3,953,357 |
 | 1 | {5,3} | 120 | 6,030 | 53 |
@@ -233,8 +233,15 @@ relabellings that send it to itself.
 - **Classes:** 3,953,414.
 - **Labelled designs:** 25,308,588,327,288,634,368,000 = 18! × 94,872,019 / 24.
 - **Mitres:** between 0 and 72 per design.
-- **One design is 5-sparse.** It has no mitres, case 1 and |Aut| = 9, and it
-  is the first line of `ap18-small-cases.txt` with mitre count 0.
+- **Exactly one design is 5-sparse** (no Pasch configurations and no
+  mitres). It is in case 1 and has |Aut| = 9. In `ap18-small-cases.txt` it
+  is the only line with mitre count 0:
+
+  ```
+  1 9 0 023 045 067 089 0ab 0cd 0ef 0gh 12b 134 156 178 19a 1ch 1de 1fg 24f 25h
+  27a 28e 29d 2cg 35d 36f 379 38b 3ah 3eg 46a 47g 48d 4bh 4ce 57e 58g 59b 5ac 68c
+  69g 6be 6dh 7bc 7fh 8af 9cf 9eh adg bdf
+  ```
 - **Burnside check:** for each case, the number of labelled solutions equals
   the sum of (relabellings ÷ |Aut|) over the classes kept: 26,558,949, 437
   and 288.
