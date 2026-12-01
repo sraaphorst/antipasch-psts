@@ -1,22 +1,25 @@
-# Maximal anti-Pasch PSTS(16) and PSTS(17)
+# Maximal anti-Pasch PSTS(16), PSTS(17) and PSTS(18)
 
 This folder has dedicated searches for maximal anti-Pasch partial Steiner
-triple systems on 16 and 17 points, and the resulting catalogues:
+triple systems on 16, 17 and 18 points, and the resulting catalogues:
 
 | v | Blocks | Leave | Classes | Search time |
 | --- | --- | --- | --- | --- |
 | 16 | 37 | 6K₂ + K₁,₃ | 17,223 | about 1 CPU-hour |
 | 17 | 44 | C₄ | 921 | about 13 CPU-minutes |
+| 18 | 48 | 9K₂ | 3,953,414 | about 3 hours on 16 cores |
 
 The general generator in the parent folder handles these too, but v = 16
 alone would take weeks. These searches are fast because they start from the
-leave, which is forced in both cases.
+leave, which is forced in each case.
 
 | File | Contents |
 | --- | --- |
-| `ap16.c`, `ap17.c` | The exact-cover searches, one process per case |
-| `catalogue.py`, `catalogue17.py` | Build each catalogue from the search output, and check a catalogue independently |
+| `ap16.c`, `ap17.c`, `ap18.c` | The exact-cover searches, one process per case |
+| `catalogue.py`, `catalogue17.py`, `catalogue18.c` | Build each catalogue from the search output, and check a catalogue independently |
+| `nauty-check18.sh` | Check the v = 18 catalogue with nauty (non-isomorphism and \|Aut\|) |
 | `ap16-catalogue.txt`, `ap17-catalogue.txt` | The 17,223 and 921 designs |
+| `ap18-small-cases.txt` | The 57 designs of v = 18 cases 1 and 2 (the full catalogue is too large for the repository) |
 
 ## v = 16
 
@@ -182,3 +185,90 @@ and CTest runs it as `leave_search_catalogue_17`.
 As for v = 16: three comment lines, then one line per class,
 `case |Aut| mitres b1 … b44`. The case is 0, 1 or 2 for A, B or C. Points are
 written as the digits 0–9 and the letters a–g, so `g` is the point 16.
+
+## v = 18
+
+### The method
+
+**The leave is forced.** D(18) = 48, so the leave has C(18,2) − 3·48 = 9
+edges. Every point lies on 17 pairs, an odd number, so every leave degree is
+odd, hence at least 1. Eighteen degrees of at least 1 add up to 2·9 = 18, so
+each is exactly 1: the leave is a perfect matching **9K₂**, and every point
+lies in 8 blocks.
+
+**Two matchings per leave edge.** For a leave edge pq, the 8 blocks through p
+pair up the other 16 points, and so do the 8 blocks through q. As for v = 17,
+an alternating 4-cycle would give a Pasch configuration, so the alternating
+cycles have lengths (in edges of each matching) from {8}, {5,3} or {4,4}.
+These are **types 0, 1 and 2**.
+
+**Cases.** The case of a design is the least type over its 9 leave edges.
+`ap18 t` fixes the leave edge 01 with type t (16 blocks), and skips designs
+with a leave edge of smaller type.
+
+| Case | Least type | |G| | L representatives | Classes |
+| --- | --- | --- | --- | --- |
+| 0 | {8} | 32 | 21,994 | 3,953,357 |
+| 1 | {5,3} | 120 | 6,030 | 53 |
+| 2 | {4,4} | 256 | 3,137 | 4 |
+
+**Splitting the search.** The other 8 leave edges form a perfect matching L
+on the 16 points 2–17. G is the group of the fixed structure (the edge 01 and
+its two matchings). `ap18` takes L only up to G, keeping the least L in each
+G-orbit, and covers the remaining 32 blocks exactly for each one. The L
+representatives are numbered, so `ap18 t jobs job` runs one share of them.
+
+**Isomorph rejection.** For each complete design, `ap18` lists every
+relabelling that sends a leave edge of type t to 01 and its cycles to the
+standard ones. It only counts images whose L is a representative. The design
+is kept if its triangle bitset is the least such image. |Aut| is the number of
+relabellings that send it to itself.
+
+### Results
+
+| \|Aut\| | 1 | 2 | 3 | 4 | 6 | 8 | 9 | 12 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Classes | 3,952,749 | 202 | 441 | 8 | 5 | 1 | 6 | 2 |
+
+- **Classes:** 3,953,414.
+- **Labelled designs:** 25,308,588,327,288,634,368,000 = 18! × 94,872,019 / 24.
+- **Mitres:** between 0 and 72 per design.
+- **One design is 5-sparse.** It has no mitres, case 1 and |Aut| = 9, and it
+  is the first line of `ap18-small-cases.txt` with mitre count 0.
+- **Burnside check:** for each case, the number of labelled solutions equals
+  the sum of (relabellings ÷ |Aut|) over the classes kept: 26,558,949, 437
+  and 288.
+- **Independent checks:** `catalogue18 check` re-verifies every design from
+  its blocks (PSTS(18), no Pasch configuration, leave 9K₂, case, mitres).
+  `nauty-check18.sh` uses nauty on the point–block incidence graphs: it finds
+  3,953,414 isomorphism classes and the same |Aut| for every design.
+
+### Reproducing the catalogue
+
+```sh
+cc -O2 -std=c23 -o ap18 ap18.c
+cc -O2 -std=c23 -o catalogue18 catalogue18.c
+for t in 0 1 2; do
+    for j in $(seq 0 15); do
+        ./ap18 $t 16 $j print > sol_t${t}_j${j}.txt 2> log_t${t}_j${j}.txt &
+    done
+    wait
+done
+{ echo "# Maximal anti-Pasch PSTS(18): 3953414 isomorphism classes, b = 48."
+  echo "# Leave: 9K2. Columns: case (0 = {8}, 1 = {5,3}, 2 = {4,4}) |Aut| mitres blocks"
+  for t in 0 1 2; do cat sol_t${t}_j*.txt | ./catalogue18 build $t; done; } > ap18-catalogue.txt
+./catalogue18 check < ap18-catalogue.txt
+sh nauty-check18.sh ap18-catalogue.txt 8
+```
+
+The search took about 3 hours on an M5 MacBook Pro with 16 jobs. The full
+catalogue is about 790 MB, so it is not in this repository. Only the 57 designs
+of cases 1 and 2 are, in `ap18-small-cases.txt`; CTest checks them as
+`leave_search_catalogue_18`. The nauty check needs nauty's `labelg` and
+`countg` (`brew install nauty`) and takes a few hours on 8 cores.
+
+### Catalogue format
+
+Two comment lines, then one line per class, `case |Aut| mitres b1 … b48`.
+Points are written as the digits 0–9 and the letters a–h, so `h` is the
+point 17.

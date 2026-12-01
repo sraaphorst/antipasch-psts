@@ -53,6 +53,24 @@ else()
     target_compile_options(ap17 PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
 endif()
 
+# Dedicated search for maximal anti-Pasch PSTS(18); see leave-search/README.md.
+add_executable(ap18 leave-search/ap18.c)
+set_target_properties(ap18 PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(ap18 PRIVATE /W4)
+else()
+    target_compile_options(ap18 PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
+endif()
+
+# Builds and checks the v = 18 catalogue.
+add_executable(catalogue18 leave-search/catalogue18.c)
+set_target_properties(catalogue18 PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+if(MSVC)
+    target_compile_options(catalogue18 PRIVATE /W4)
+else()
+    target_compile_options(catalogue18 PRIVATE -Wall -Wextra -Wpedantic -Wstrict-prototypes)
+endif()
+
 include(CTest)
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter QUIET)
@@ -71,6 +89,10 @@ if(BUILD_TESTING)
     else()
         message(STATUS "Python3 unavailable: CLI regression test disabled")
     endif()
+    # Check of the 57 v = 18 designs of cases 1 and 2 (instant).
+    add_test(NAME leave_search_catalogue_18
+        COMMAND sh -c "\"$1\" check < \"$2\"" sh "$<TARGET_FILE:catalogue18>"
+                "${CMAKE_CURRENT_SOURCE_DIR}/leave-search/ap18-small-cases.txt")
     add_executable(test_helpers tests/test_helpers.c design_output.c labeled_count.c lexicographic.c matrix.c mitres.c)
     target_include_directories(test_helpers PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
     set_target_properties(test_helpers PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
